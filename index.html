@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10171f">
+<title>Map Geometry</title>
+<meta name="description" content="ProTanki · Map Geometry — расчёт размеров, площади и объёма карты по XML. Map dimensions, area and volume from XML.">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font:16px/1.45 "Segoe UI",system-ui,sans-serif;color:#eff5fc;background:#10171f}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:20px}
+main{width:min(100%,940px);background:#19232f;border:1px solid #303d4d;border-radius:18px;padding:32px 36px 34px}
+header,h1,.switch,.choose,#upload{display:flex;align-items:center}
+header{justify-content:space-between;gap:10px}
+h1{margin:0;font-size:clamp(1.3rem,3.3vw,1.8rem);font-weight:630;letter-spacing:-.04em;gap:12px;line-height:1.25}
+h1 svg{width:35px;flex:none}
+button{font:inherit;color:inherit;cursor:pointer;border:none;background:transparent;padding:0}
+button:focus-visible{outline:2px solid #9bcaff;outline-offset:3px}
+.switch{padding:3px;gap:2px;background:#111923;border-radius:10px;border:1px solid #314051}
+.switch button{border-radius:7px;min-width:44px;min-height:32px;color:#a9bacb;font-size:.875rem;font-weight:600}
+.switch button:hover{color:white}
+.switch button[aria-pressed=true]{background:#2b4866;color:#d8ecff}
+#upload{margin:27px 0 0;width:100%;padding:26px 18px;gap:16px;justify-content:center;border-radius:12px;border:1px dashed #50687f;background:#141e29;transition:background .15s,border-color .15s}
+#upload:hover,body.drag #upload{border-color:#76b6ff;background:#172839}
+.choose{gap:10px;padding:12px 19px;justify-content:center;flex:none;font-weight:600;color:#0a2038;background:#87bfff;border-radius:9px}
+#upload:hover .choose{background:#a5d1ff}
+#name{font-size:.96rem;color:#a8b9cb;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#name.chosen{color:#d6e6f5}
+#message{margin:14px 0 0;color:#ffbf95;font-size:.94rem}
+#message:empty{display:none}
+dl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:30px -12px 0}
+dl>div{min-width:0;padding:0 8px;display:flex;flex-direction:column;align-items:center;text-align:center}
+dl>div+div{border-left:1px solid #334354}
+dt{font-size:1rem;color:#b8c8d9}
+dd{margin:7px 0 0;font-variant-numeric:tabular-nums;font-size:clamp(1.6rem,3vw,2rem);max-width:100%;overflow-wrap:anywhere;font-weight:620;line-height:1.18;letter-spacing:-.025em}
+dd small{display:block;color:#98aec4;letter-spacing:0;font-weight:400;margin-top:6px;font-size:.91rem}
+dd.large{font-size:1.25rem}
+#area,#volume{color:#91c6ff}
+dl dd.idle,#area.idle,#volume.idle{color:#71879c}
+@media(max-width:740px){
+ main{padding:24px}
+ dl{grid-template-columns:repeat(6,minmax(0,1fr));row-gap:24px;margin-top:24px}
+ dl>div{grid-column:span 2}dl>div:nth-child(n+4){grid-column:span 3}dl>div:nth-child(4){border:none}
+ #upload{gap:12px;padding:22px 12px;flex-direction:column}
+}
+@media(max-width:535px){
+ body{padding:12px}
+ main{padding:20px 16px 10px}
+ h1{font-size:1.22rem;gap:8px}h1 svg{width:27px}
+ .switch button{min-width:36px;min-height:32px;font-size:.81rem}
+ #upload{margin-top:20px}#name{font-size:.9rem}
+ dl{display:block;margin:12px 0 0}
+ dl>div{flex-direction:row;justify-content:space-between;padding:15px 2px;gap:8px}
+ dl>div+div,dl>div:nth-child(4){border-left:none;border-top:1px solid #2d3c4c}
+ dd,dd.large{font-size:1.25rem;margin:0;max-width:65%;text-align:right}
+ dd small{display:inline;margin-left:6px}
+}
+@media(max-width:355px){h1 svg{display:none}h1{font-size:1.1rem}.choose{padding:12px 14px;font-size:.95rem}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1 lang="en">
+    <svg viewBox="0 0 36 36" aria-hidden="true">
+      <path fill="#9dceff" d="M18 1 34 10 18 19 2 10Z"/>
+      <path fill="#639ee0" d="M2 12 17 20.5V35L2 26.5Z"/>
+      <path fill="#3876bb" d="M34 12 19 20.5V35L34 26.5Z"/>
+      <path d="m10 5.5 16 9m0-9-16 9M9.5 16.25v14.5M26.5 16.25v14.5M2 19.25l15 8.5m2 0 15-8.5" stroke="#19232f" stroke-opacity=".6" stroke-width="1.15" fill="none"/>
+    </svg>Map Geometry
+  </h1>
+  <div class="switch" role="group" id="languages" aria-label="Язык">
+    <button type="button" id="ru" lang="ru" aria-label="Русский" title="Русский" aria-pressed="true">RU</button>
+    <button type="button" id="en" lang="en" aria-label="English" title="English" aria-pressed="false">EN</button>
+  </div>
+</header>
+<input type="file" id="file" accept=".xml,text/xml,application/xml" hidden>
+<button type="button" id="upload">
+  <span class="choose">
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 18V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1M5 11h16a1 1 0 0 1 1 1.4l-2.3 6.1a2 2 0 0 1-2 1.5H4a1.5 1.5 0 0 1-1.5-2Z"/></svg>
+    <span id="select">Выбрать XML-файл</span>
+  </span>
+  <span id="name">или перетащите карту сюда</span>
+</button>
+<p role="status" id="message"></p>
+<dl aria-live="polite" aria-atomic="true">
+  <div><dt id="widthLabel">Ширина</dt><dd id="width"></dd></div>
+  <div><dt id="heightLabel">Высота</dt><dd id="height"></dd></div>
+  <div><dt id="lengthLabel">Длина</dt><dd id="length"></dd></div>
+  <div><dt id="areaLabel">Площадь</dt><dd id="area"></dd></div>
+  <div><dt id="volumeLabel">Объём</dt><dd id="volume"></dd></div>
+</dl>
+</main>
+<script>
+'use strict';
+const strings = {
+  ru: {
+    languages:'Язык', select:'Выбрать XML-файл', drop:'или перетащите карту сюда',
+    width:'Ширина', height:'Высота', length:'Длина', area:'Площадь', volume:'Объём',
+    areaUnit:'проп²', volumeUnit:'проп³', loading:'Чтение карты…',
+    one:'Выберите один XML-файл карты.', extension:'Нужен файл карты с расширением .xml.',
+    empty:'Выберите XML-файл карты ProTanki.', invalid:'Не удалось прочитать XML. Проверьте файл карты.',
+    geometry:'В XML нет раздела static-geometry.', positions:'В карте нет пропов с координатами X и Y.',
+    range:'Координаты карты выходят за допустимые пределы.', failed:'Не удалось прочитать файл карты.',
+    noHeight:'В XML нет данных для расчёта высоты и объёма.'
+  },
+  en: {
+    languages:'Language', select:'Choose XML file', drop:'or drop your map here',
+    width:'Width', height:'Height', length:'Length', area:'Area', volume:'Volume',
+    areaUnit:'prop²', volumeUnit:'prop³', loading:'Reading map…',
+    one:'Choose one map XML file.', extension:'Choose a map file with the .xml extension.',
+    empty:'Choose a ProTanki map XML file.', invalid:'Could not parse the XML. Check the map file.',
+    geometry:'The XML has no static-geometry section.', positions:'The map has no props with X and Y coordinates.',
+    range:'Map coordinates are out of range.', failed:'Could not read the map file.',
+    noHeight:'The XML lacks the data needed to calculate height and volume.'
+  }
+};
+class MapError extends Error {}
+const unit = 500;
+function first(parent,tag) { return parent?.getElementsByTagName(tag)[0] }
+function coord(node,key) {
+  const s=first(node,key)?.textContent.trim();
+  return s && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[Ee][+-]?\d+)?$/.test(s) ? Number(s) : NaN;
+}
+function measure(text) {
+  if (!text.trim() || /<!DOCTYPE\b/i.test(text)) throw new MapError('empty');
+  let doc;
+  try { doc=new DOMParser().parseFromString(text,'application/xml') } catch {}
+  if (!doc?.documentElement || first(doc,'parsererror')) throw new MapError('invalid');
+  const geom=first(doc,'static-geometry');
+  if (!geom) throw new MapError('geometry');
+  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+  for (const prop of Array.from(geom.getElementsByTagName('prop'))) {
+    const pos=first(prop,'position'),x=coord(pos,'x'),y=coord(pos,'y');
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    minX=Math.min(minX,x);maxX=Math.max(maxX,x);
+    minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+  }
+  if (minX===Infinity) throw new MapError('positions');
+  let bottom=Infinity,top=-Infinity;
+  const collision=first(doc,'collision-geometry');
+  const shapes=[['collision-box',['size']],['collision-plane',[]],['collision-triangle',['v0','v1','v2']]];
+  if (collision) for (const [tag,offsets] of shapes) {
+    for (const shape of Array.from(collision.getElementsByTagName(tag))) {
+      const base=coord(first(shape,'position'),'z');
+      const levels=[base,...offsets.map(part=>base+coord(first(shape,part),'z'))];
+      if (!levels.every(Number.isFinite)) continue;
+      bottom=Math.min(bottom,...levels);top=Math.max(top,...levels);
+    }
+  }
+  // The outside prop centers span one cell less than the full width and length.
+  const width=Math.ceil((maxX-minX)/unit+1),length=Math.ceil((maxY-minY)/unit+1);
+  const height=bottom===Infinity?null:Math.ceil((top-bottom)/unit);
+  if (![width,length,height].every(n=>n===null || Number.isSafeInteger(n))) throw new MapError('range');
+  const area=BigInt(width)*BigInt(length);
+  return {width,height,length,area,volume:height===null?null:area*BigInt(height)};
+}
+
+const byId=id=>document.getElementById(id);
+const fileInput=byId('file'),nameField=byId('name'),message=byId('message');
+const keys=['width','height','length','area','volume'];
+const preference='map-geometry.language';
+let lang='ru', fileName='', current=0, values={}, statusKey='';
+try { if (localStorage.getItem(preference)==='en') lang='en' } catch {}
+
+function propUnit(n) {
+  if(lang==='en') return n===1?'prop':'props';
+  if(n==null) return 'проп.';
+  const last=n%10;
+  return (n%100>=11 && n%100<=14)?'пропов':last===1?'проп':last>=2 && last<=4?'пропа':'пропов';
+}
+function display() {
+  const t=strings[lang];
+  document.documentElement.lang=lang;
+  byId('languages').setAttribute('aria-label',t.languages);
+  for (const code of ['ru','en']) byId(code).setAttribute('aria-pressed',String(code===lang));
+  byId('select').textContent=t.select;
+  nameField.textContent=fileName||t.drop;
+  nameField.title=fileName;
+  nameField.classList.toggle('chosen',!!fileName);
+  message.textContent=t[statusKey]||'';
+  for (const key of keys) {
+    byId(key+'Label').textContent=t[key];
+    const out=byId(key),n=values[key],unitLabel=document.createElement('small');
+    const value=n==null?'—':n.toLocaleString(lang==='ru'?'ru-RU':'en-US');
+    out.textContent=value;
+    out.classList.toggle('idle',n==null);
+    out.classList.toggle('large',value.length>7);
+    unitLabel.textContent=t[key+'Unit']||propUnit(n);
+    out.append(unitLabel);
+  }
+}
+for (const code of ['ru','en']) byId(code).onclick=()=>{
+  if (code===lang) return;
+  lang=code;
+  try { localStorage.setItem(preference,lang) } catch {}
+  display();
+};
+byId('upload').onclick=()=>fileInput.click();
+async function readMap(files) {
+  const id=++current;
+  values={};
+  const file=files.length===1?files[0]:null;
+  fileName=file?.name||'';
+  statusKey=!file?'one':!/\.xml$/i.test(file.name)?'extension':'loading';
+  display();
+  if(statusKey!=='loading') return;
+  try {
+    const bytes=await file.arrayBuffer();
+    if(id!==current) return;
+    const head=new Uint8Array(bytes,0,Math.min(2,bytes.byteLength));
+    const enc=head[0]===255 && head[1]===254?'utf-16le':head[0]===254 && head[1]===255?'utf-16be':'utf-8';
+    values=measure(new TextDecoder(enc).decode(bytes));
+    statusKey=values.height===null?'noHeight':'';
+  } catch(err) {
+    if(id!==current) return;
+    statusKey=err instanceof MapError?err.message:'failed';
+  }
+  display();
+}
+fileInput.addEventListener('change',()=>{
+  const files=Array.from(fileInput.files);
+  fileInput.value='';
+  if(files.length) readMap(files);
+});
+let depth=0;
+window.addEventListener('dragenter',e=>{
+ if(e.dataTransfer.types.includes('Files')) {e.preventDefault();depth++;document.body.classList.add('drag')}
+});
+window.addEventListener('dragleave',()=>{depth=Math.max(0,depth-1);if(!depth)document.body.classList.remove('drag')});
+window.addEventListener('dragover',e=>e.preventDefault());
+window.addEventListener('drop',e=>{
+  e.preventDefault();depth=0;document.body.classList.remove('drag');
+  readMap(Array.from(e.dataTransfer.files));
+});
+display();
+</script>
+</body>
+</html>
